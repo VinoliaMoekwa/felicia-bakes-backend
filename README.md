@@ -1,6 +1,15 @@
 # Felicia Bakes Bakery Desk
 
-Same-origin staff dashboard at `/admin/`, hosted with the existing Express backend on Render Free. Public order creation/tracking routes remain available. Owner and developer have distinct server-configured credentials; only owner may access mailbox tools.
+One Express app serves the vanilla storefront from `storefront/`, the Bakery Desk at `/admin/`, and the order API at `/orders` and `/track/:orderNumber`. Owner and developer have distinct server-configured credentials; only the owner may access mailbox tools. The storefront carousel uses the included Swiper 10.3.1 MIT distribution.
+
+### Storefront cutover
+
+1. Deploy this branch to the existing Felicia Bakes Render service when ready for cutover. Keep the existing database and environment. The lightweight HTTP health endpoint is `/healthz`.
+2. Verify storefront pages and assets on the Render hostname, then verify a quote can be saved and tracked with a disposable order in a staging database. Keep the maintenance notice during the transition and keep the existing service hostname available for traffic still using GitHub Pages.
+3. Record the current web DNS records, then [connect and verify the custom domain in Render](https://render.com/docs/custom-domains). Point the apex and `www` web records at Render following its instructions. Leave mail DNS records in place.
+4. Set `DASHBOARD_ORIGIN=https://feliciabakes.co.za` when the new origin is live. Staff sign in at `/admin/` on that domain. Confirm storefront, tracking and staff sign-in over public HTTPS before removing the maintenance notice. Keep the old GitHub Pages site as a fallback until the cutover is verified.
+
+If cutover fails, restore the recorded web DNS records and previous `DASHBOARD_ORIGIN`. Existing order data remains in the same database.
 
 Business schema additions are in `business-schema.sql`. Apply once before activating business writes; back up existing data first. Newsletter drafts and explicit consent are supported, but provider contact/suppression/unsubscribe synchronization is incomplete. Send and sync endpoints deliberately refuse delivery.
 

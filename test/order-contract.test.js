@@ -1,7 +1,7 @@
 const test=require('node:test');const assert=require('node:assert/strict');const {createApp}=require('../server');
 const {sessionStoreDouble}=require('./session-store-double');
 const {quoteStoreDouble}=require('./quote-store-double');
-test('original create → dashboard read/update → original customer tracking share one order store',async()=>{
+test('storefront quote creation, Bakery Desk and customer tracking share one origin and order store',async()=>{
  const sessionStore=sessionStoreDouble();
  const rows=[];const quotes=quoteStoreDouble(rows);const pool={connect:quotes.connect,async query(sql,args=[]){
   const sessionResult=sessionStore.query(sql,args);if(sessionResult)return sessionResult;
@@ -16,6 +16,25 @@ test('original create → dashboard read/update → original customer tracking s
  const {app,close}=createApp({pool,env});const server=await new Promise(r=>{const s=app.listen(0,'127.0.0.1',()=>r(s));});const base='http://127.0.0.1:'+server.address().port;env.DASHBOARD_ORIGIN=base;
  async function req(path,method='GET',body,headers={}){return fetch(base+path,{method,headers:{Origin:base,'Content-Type':'application/json',...headers},...(body?{body:JSON.stringify(body)}:{})});}
  try{
+ const storefront=await req('/');
+ assert.equal(storefront.status,200);
+ assert.match(storefront.headers.get('content-security-policy'),/script-src 'self'/);
+ const home=await storefront.text();
+ assert.match(home,/Online quote requests are under maintenance/);
+ assert.equal((home.match(/href="request-quote\.html" class="cake-btn"/g)||[]).length,12);
+ for(const path of ['/pricing.html','/request-quote.html','/review-order.html','/tracking.html','/styles/base.css','/images/felicia-bakes-logo.png','/vendor/swiper/swiper-bundle.min.js','/admin/']){
+  assert.equal((await req(path)).status,200,path);
+ }
+ assert.match(await (await req('/scripts/review-order.js')).text(),/fetch\("\/orders"/);
+ assert.match(await (await req('/scripts/tracking.js')).text(),/`\/track\/\$\{/);
+ for(const [path,destination] of [['/order.html','/request-quote.html'],['/dashboard/','/admin/']]){
+  const response=await fetch(base+path,{redirect:'manual'});
+  assert.equal(response.status,302);
+  assert.equal(response.headers.get('location'),destination);
+ }
+ assert.equal((await req('/healthz')).status,200);
+ assert.equal((await req('/server.js')).status,404);
+ assert.equal((await req('/admin/api/orders')).status,401);
  const payload={name:'Contract test customer',email:'customer@example.invalid',phoneNumber:'0000000000',cakeSelected:true,flavour:'Vanilla',cakeSize:'Small',designType:'Buttercream',message:'Pink flowers',totalPrice:0};
  const created=await(await req('/orders','POST',payload)).json();assert.equal(created.orderNumber,'FB001');assert.equal(created.phoneNumber,payload.phoneNumber);
  const login=await req('/admin/api/login','POST',{email:'info@feliciabakes.co.za',password:'owner-test'});assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0];

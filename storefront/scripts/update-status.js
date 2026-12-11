@@ -22,7 +22,7 @@ btn.addEventListener("click", async () => {
 
   try {
     const res = await fetch(
-      `https://felicia-bakes-backend.onrender.com/orders/${orderNumber}/status`,
+      `/orders/${encodeURIComponent(orderNumber)}/status`,
       {
         method: "PATCH",
         headers: {

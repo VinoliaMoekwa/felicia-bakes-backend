@@ -1,4 +1,5 @@
 const fs = require("node:fs");
+const path = require("node:path");
 // Render secret file is provisioned privately, never committed to Git.
 if (process.env.RENDER && fs.existsSync("/etc/secrets/felicia-dashboard.env")) {
   process.loadEnvFile("/etc/secrets/felicia-dashboard.env");
@@ -26,8 +27,7 @@ const pool = suppliedPool || new Pool({
 const { updateOrderStatus } = require("./order-status");
 const admin = require("./admin").installAdmin(app, pool, { env, mail, updateOrder: (number, status) => updateOrderStatus(pool, number, status) });
 
-/* Root */
-app.get("/", (req, res) => {
+app.get("/healthz", (req, res) => {
   res.send("Felicia Bakes API is running");
 });
 
@@ -142,6 +142,18 @@ app.patch("/orders/:orderNumber/status", async (req, res) => {
     res.status(500).json({ message: "Failed to update status" });
   }
 });
+
+app.get("/order.html", (req, res) => res.redirect("/request-quote.html"));
+app.get(["/dashboard", "/dashboard/index.html"], (req, res) => res.redirect("/admin/"));
+
+app.use(express.static(path.join(__dirname, "storefront"), {
+  dotfiles: "ignore",
+  setHeaders(res, filePath) {
+    if (filePath.endsWith(".html")) {
+      res.setHeader("Content-Security-Policy", "script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+    }
+  }
+}));
 
 return { app, close: admin.close, pool };
 }
