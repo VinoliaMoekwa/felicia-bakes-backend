@@ -1,10 +1,11 @@
-import { access } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { createApp } from "../server.js";
 import { createMailbox } from "../mailbox.js";
 import service from "./production.service.ts";
+import { handleDomainRequest } from "./domain-routing.mjs";
 import { productionSettings } from "./production.settings.ts";
 
 const assetRoot = fileURLToPath(new URL(".", import.meta.url));
@@ -45,9 +46,12 @@ await pool.query("SELECT 1 FROM public.orders LIMIT 0");
 
 const { app } = createApp({ pool, assetRoot, env, mail: createMailbox(env) });
 
+const routing = {
+  previewHostname: new URL(service.origin()).hostname,
+  previewToken: settings.FELICIA_CUTOVER_TOKEN,
+  maintenanceEnabled: settings.FELICIA_CUTOVER_MAINTENANCE === "true",
+  maintenancePage: await readFile(new URL("./storefront/maintenance.html", import.meta.url)),
+};
 createServer((req, res) => {
-  if (req.headers.host !== "feliciabakes.co.za") {
-    res.setHeader("X-Robots-Tag", "noindex, nofollow");
-  }
-  app(req, res);
+  if (!handleDomainRequest(req, res, routing)) app(req, res);
 }).listen(service.port(), "0.0.0.0");

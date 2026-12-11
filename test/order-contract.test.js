@@ -20,7 +20,8 @@ test('storefront quote creation, Bakery Desk and customer tracking share one ori
  assert.equal(storefront.status,200);
  assert.match(storefront.headers.get('content-security-policy'),/script-src 'self'/);
  const home=await storefront.text();
- assert.match(home,/Online quote requests are under maintenance/);
+ assert.match(home,/FELICIA BAKES/);
+ assert.match(await (await req('/maintenance.html')).text(),/The website is currently under maintenance/);
  assert.equal((home.match(/href="request-quote\.html" class="cake-btn"/g)||[]).length,12);
  for(const path of ['/pricing.html','/request-quote.html','/review-order.html','/tracking.html','/styles/base.css','/images/felicia-bakes-logo.png','/vendor/swiper/swiper-bundle.min.js','/admin/']){
   assert.equal((await req(path)).status,200,path);
