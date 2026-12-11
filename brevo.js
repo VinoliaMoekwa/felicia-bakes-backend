@@ -6,10 +6,19 @@ function createBrevo(env=process.env,{send=fetch}={}){
  if(!apiKey)throw Error('A private Brevo API key is required.');
  async function request(path,body){const response=await send(BASE+path,{method:'POST',headers:{'api-key':apiKey,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});if(!response.ok){const error=Error(response.status===429?'Brevo sending or rate limit reached. Nothing was retried.':'Brevo did not accept this request. Check sender setup and allowance.');error.code=response.status===429?'EMAIL_LIMIT':'EMAIL_PROVIDER';throw error;}return response.json();}
  return {
-  async send({from,to,subject,text,html,thread={},attachments=[],requestId}){
-   // A single customer conversation. Newsletter campaigns use the separate marketing API.
+  async send({from,to,subject,text,html,thread={},attachments=[],requestId,replyTo=BRAND.replyTo,tag='felicia-bakes-dashboard'}){
    const headers={idempotencyKey:requestId||randomUUID(),...(thread.inReplyTo?{'In-Reply-To':thread.inReplyTo}:{}),...(thread.references?{References:thread.references}:{})};
-   const result=await request('/smtp/email',{sender:{name:'Felicia Bakes',email:from},to:[{email:to}],replyTo:{email:BRAND.replyTo},subject,textContent:text,htmlContent:html||renderOutgoingEmail({subject,text,reply:!!thread.inReplyTo}).html,headers,tags:['felicia-bakes-dashboard'],...(attachments.length?{attachment:attachments.map(a=>({name:a.filename,content:a.content.toString('base64')}))}:{})});
+   const result=await request('/smtp/email',{
+    sender:{name:BRAND.name,email:from},
+    to:[{email:to}],
+    replyTo:{email:replyTo},
+    subject,
+    textContent:text,
+    htmlContent:html||renderOutgoingEmail({subject,text,reply:!!thread.inReplyTo}).html,
+    headers,
+    tags:[tag],
+    ...(attachments.length?{attachment:attachments.map(a=>({name:a.filename,content:a.content.toString('base64')}))}:{})
+   });
    const messageId=typeof result.messageId==='string'&&/^<[^<>\r\n]+@[^<>\r\n]+>$/.test(result.messageId)?result.messageId:null;
    return {accepted:true,messageId};
   },

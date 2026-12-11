@@ -1,9 +1,16 @@
 const { randomUUID } = require('node:crypto');
+const { createBrevo } = require('./brevo');
+const { BRAND } = require('./outgoing-email-template');
 
 async function sendOrderEmail(order, { env = process.env, send = fetch } = {}) {
-  if (!env.RESEND_API_KEY?.startsWith('re_') || !env.EMAIL_FROM?.includes('@')) {
-    return { status: 'not-configured' };
-  }
+  const useBrevo = env.MAIL_SEND_TRANSPORT === 'brevo';
+  const configured = useBrevo
+    ? env.MAIL_SEND_ENABLED === 'true' &&
+      env.BREVO_FREE_SENDING_CONFIRMED === 'true' &&
+      Boolean(env.BREVO_API_KEY || env.BREVO_API_KEY_B64)
+    : env.RESEND_API_KEY?.startsWith('re_') && env.EMAIL_FROM?.includes('@');
+  if (!configured) return { status: 'not-configured' };
+
   const lines = [
     `New Felicia Bakes quote request: ${order.order_number}`,
     `Status: ${order.status}`,
@@ -20,7 +27,23 @@ async function sendOrderEmail(order, { env = process.env, send = fetch } = {}) {
     '', 'Design request and other products', order.message || 'Not provided',
     '', 'Inspiration photos can be sent separately by email or WhatsApp, quoting this order number.'
   ];
+  const message = {
+    to: env.ORDER_NOTIFICATION_EMAIL || 'dev@feliciabakes.co.za',
+    subject: `New quote request — ${order.order_number}`,
+    text: lines.join('\n'),
+  };
+  const replyTo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(order.email || '') ? order.email : undefined;
   try {
+    if (useBrevo) {
+      const delivery = await createBrevo(env, { send }).send({
+        ...message,
+        from: BRAND.replyTo,
+        replyTo,
+        tag: 'felicia-bakes-quote',
+      });
+      return { status: 'sent', id: delivery.messageId };
+    }
+
     const response = await send('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -30,10 +53,10 @@ async function sendOrderEmail(order, { env = process.env, send = fetch } = {}) {
       },
       body: JSON.stringify({
         from: env.EMAIL_FROM,
-        to: [env.ORDER_NOTIFICATION_EMAIL || 'dev@feliciabakes.co.za'],
-        subject: `New quote request — ${order.order_number}`,
-        text: lines.join('\n'),
-        ...(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(order.email || '') ? { reply_to: order.email } : {})
+        to: [message.to],
+        subject: message.subject,
+        text: message.text,
+        ...(replyTo ? { reply_to: replyTo } : {})
       }),
       signal: AbortSignal.timeout(8000)
     });

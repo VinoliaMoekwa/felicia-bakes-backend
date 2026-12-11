@@ -2,6 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {createApp}=require('../server');
 const {createQuote}=require('../create-quote');
+const {sendOrderEmail}=require('../order-email');
 const {quoteStoreDouble}=require('./quote-store-double');
 const payload=()=>({name:'Synthetic customer',email:'test@example.invalid',phoneNumber:'0000000000',cupcakeSelected:true,cupcakeTopping:'simpleSwirl',cupcakeQuantity:24,message:'Synthetic quote only',totalPrice:0});
 
@@ -58,4 +59,39 @@ test('notification failure still returns the saved tracking number and retry doe
   const retry=await(await f.submit(payload())).json();assert.equal(retry.orderNumber,'FB001');
   assert.equal(retry.duplicate,true);assert.equal(attempts,1);assert.equal(pool.rows.length,1);
  } finally {await f.close();}
+});
+
+test('new quotes use verified Brevo sender and duplicate submissions do not send again', async () => {
+ const env = {
+  MAIL_SEND_TRANSPORT: 'brevo',
+  MAIL_SEND_ENABLED: 'true',
+  BREVO_FREE_SENDING_CONFIRMED: 'true',
+  BREVO_API_KEY_B64: Buffer.from('fake-key-for-mocked-provider').toString('base64'),
+  ORDER_NOTIFICATION_EMAIL: 'staff@example.invalid',
+ };
+ const requests = [];
+ const send = async (url, options) => {
+  requests.push({url, body: JSON.parse(options.body)});
+  return {ok: true, json: async () => ({messageId: '<synthetic@example.invalid>'})};
+ };
+ const pool = quoteStoreDouble();
+ const app = await fixture(pool, order => sendOrderEmail(order, {env, send}));
+ try {
+  const first = await (await app.submit(payload())).json();
+  const repeat = await (await app.submit(payload())).json();
+  assert.equal(first.emailNotification, 'sent');
+  assert.equal(repeat.emailNotification, 'not-resent');
+  assert.equal(repeat.orderNumber, first.orderNumber);
+  assert.equal(requests.length, 1);
+  const [{url, body}] = requests;
+  assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
+  assert.deepEqual(body.sender, {name: 'Felicia Bakes', email: 'info@feliciabakes.co.za'});
+  assert.deepEqual(body.to, [{email: 'staff@example.invalid'}]);
+  assert.deepEqual(body.replyTo, {email: 'test@example.invalid'});
+  assert.deepEqual(body.tags, ['felicia-bakes-quote']);
+  assert.equal(body.subject, 'New quote request — FB001');
+  assert.match(body.textContent, /Synthetic quote only/);
+ } finally {
+  await app.close();
+ }
 });
