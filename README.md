@@ -2,6 +2,12 @@
 
 One Express app serves the vanilla storefront from `storefront/`, the Bakery Desk at `/admin/`, and the order API at `/orders` and `/track/:orderNumber`. Owner and developer have distinct server-configured credentials; only the owner may access mailbox tools. The storefront carousel uses the included Swiper 10.3.1 MIT distribution.
 
+### Prisma Compute staging
+
+The staging-only Composer project lives in `compute/`. Run `npm ci` at the repository root and in `compute/`, then run `npm run build` in `compute/`. For local verification, run `STAGING_STAFF_PASSWORD=<local-test-password> npm exec -- prisma dev` from `compute/`. Use `owner@example.invalid` and the test password at `/admin/`.
+
+For the hosted preview, sign in with the Prisma CLI and use `npm run deploy:staging` from `compute/`. In the dedicated `felicia-bakes-staging` project, supply `STAGING_STAFF_PASSWORD` as a Prisma secret scoped to the `staging` branch. Use a unique password of at least 16 characters. The staging app provisions and initializes its own database, disables email notifications, and uses the Prisma-generated hostname. It runs without production credentials or a custom domain.
+
 ### Storefront cutover
 
 The existing Prisma PostgreSQL database stores orders and staff data. The Express app connects to it through `DATABASE_URL` using node-postgres. Switching web hosts does not require changing ORM or moving the database.
