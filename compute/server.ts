@@ -1,8 +1,15 @@
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
 import { Pool } from "pg";
 import { createApp } from "../server.js";
 import service from "./service.ts";
+
+const assetRoot = fileURLToPath(new URL(".", import.meta.url));
+await Promise.all([
+  access(new URL("./storefront/index.html", import.meta.url)),
+  access(new URL("./public/dashboard.html", import.meta.url)),
+]);
 
 const { database } = service.load();
 const origin = service.origin();
@@ -39,6 +46,7 @@ try {
 
 const { app } = createApp({
   pool,
+  assetRoot,
   env: {
     NODE_ENV: origin.startsWith("https://") ? "production" : "development",
     DASHBOARD_ORIGIN: origin,

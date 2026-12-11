@@ -1,2 +1,4 @@
 dist/
 .prisma/
+.alchemy/
+.prisma-composer/

@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const STAGES = ['Quote Requested','Deposit Paid','Design Confirmed','Baking','Decorating','Ready for Collection','Collected'];
 
-function installAdmin(app, pool, { env = process.env, mail = null, updateOrder = null, sendRecovery } = {}) {
+function installAdmin(app, pool, { env = process.env, mail = null, updateOrder = null, sendRecovery, publicDir = path.join(__dirname, 'public') } = {}) {
  const attempts = new Map();
  const demo = env.DASHBOARD_DEMO === 'true';
  const { createStaffSessions, SESSION_AGE } = require('./staff-sessions');
@@ -410,7 +410,7 @@ function installAdmin(app, pool, { env = process.env, mail = null, updateOrder =
   res.json({message:sent.warning||'Email accepted for sending and saved in Sent.',sentCopySaved:sent.sentCopySaved});
  }));
 
- app.use('/admin',express.static(path.join(__dirname,'public'),{index:'dashboard.html'}));
+ app.use('/admin',express.static(publicDir,{index:'dashboard.html'}));
  return {close:()=>clearInterval(cleanup)};
 }
 

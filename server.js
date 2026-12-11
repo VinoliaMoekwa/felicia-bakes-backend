@@ -9,7 +9,7 @@ const cors = require("cors");
 const { Pool } = require("pg");
 const { sendOrderEmail } = require("./order-email");
 
-function createApp({ pool: suppliedPool, env = process.env, mail = null, notifyOrder = sendOrderEmail } = {}) {
+function createApp({ pool: suppliedPool, env = process.env, mail = null, notifyOrder = sendOrderEmail, assetRoot = __dirname } = {}) {
 const app = express();
 if(env.RENDER)app.set("trust proxy",1);
 const PORT = env.PORT || 3000;
@@ -25,7 +25,7 @@ const pool = suppliedPool || new Pool({
 });
 
 const { updateOrderStatus } = require("./order-status");
-const admin = require("./admin").installAdmin(app, pool, { env, mail, updateOrder: (number, status) => updateOrderStatus(pool, number, status) });
+const admin = require("./admin").installAdmin(app, pool, { env, mail, publicDir: path.join(assetRoot, "public"), updateOrder: (number, status) => updateOrderStatus(pool, number, status) });
 
 app.get("/healthz", (req, res) => {
   res.send("Felicia Bakes API is running");
@@ -146,7 +146,7 @@ app.patch("/orders/:orderNumber/status", async (req, res) => {
 app.get("/order.html", (req, res) => res.redirect("/request-quote.html"));
 app.get(["/dashboard", "/dashboard/index.html"], (req, res) => res.redirect("/admin/"));
 
-app.use(express.static(path.join(__dirname, "storefront"), {
+app.use(express.static(path.join(assetRoot, "storefront"), {
   dotfiles: "ignore",
   setHeaders(res, filePath) {
     if (filePath.endsWith(".html")) {
