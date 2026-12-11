@@ -2,3 +2,4 @@ dist/
 .prisma/
 .alchemy/
 .prisma-composer/
+dist-production/

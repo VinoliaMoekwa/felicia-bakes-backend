@@ -8,6 +8,10 @@ The staging-only Composer project lives in `compute/`. Run `npm ci` at the repos
 
 For the hosted preview, sign in with the Prisma CLI and use `npm run deploy:staging` from `compute/`. In the dedicated `felicia-bakes-staging` project, supply `STAGING_STAFF_PASSWORD` as a Prisma secret scoped to the `staging` branch. Use a unique password of at least 16 characters. The staging app provisions and initializes its own database, disables email notifications, and uses the Prisma-generated hostname. It runs without production credentials or a custom domain.
 
+### Prisma Compute production
+
+The production project is `felicia-bakes-web`, separate from the staging project and from the existing production database project. From `compute/`, run `npm run build:production` and `npm run deploy:production`. Configure `FELICIA_DATABASE_URL` with the existing production connection and `FELICIA_PRODUCTION_ENV` with the existing staff, recovery and mailbox settings in dotenv format. Put both values in Prisma project secrets scoped to production. Omit the old host's `DASHBOARD_ORIGIN` until the domain is attached so staff can sign in at the generated Prisma origin. The production process checks that the orders table is accessible and does not initialize or migrate the database.
+
 ### Storefront cutover
 
 The existing Prisma PostgreSQL database stores orders and staff data. The Express app connects to it through `DATABASE_URL` using node-postgres. Switching web hosts does not require changing ORM or moving the database.

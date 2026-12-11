@@ -1,12 +1,19 @@
 import { cp, mkdir, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 
-await rm("dist", { recursive: true, force: true });
-await mkdir("dist/sql", { recursive: true });
-execFileSync("bun", ["build", "server.ts", "--target=bun", "--outfile=dist/server.mjs"], { stdio: "inherit" });
+const production = process.argv[2] === "production";
+const output = production ? "dist-production" : "dist";
+const entry = production ? "production.server.ts" : "server.ts";
+
+await rm(output, { recursive: true, force: true });
+await mkdir(output);
+execFileSync("bun", ["build", entry, "--target=bun", `--outfile=${output}/server.mjs`], { stdio: "inherit" });
 for (const folder of ["public", "storefront"]) {
-  await cp(`../${folder}`, `dist/${folder}`, { recursive: true });
+  await cp(`../${folder}`, `${output}/${folder}`, { recursive: true });
 }
-for (const file of ["schema.sql", "business-schema.sql", "staff-sessions-schema.sql", "staff-recovery-schema.sql"]) {
-  await cp(`../${file}`, `dist/sql/${file}`);
+if (!production) {
+  await mkdir(`${output}/sql`);
+  for (const file of ["schema.sql", "business-schema.sql", "staff-sessions-schema.sql", "staff-recovery-schema.sql"]) {
+    await cp(`../${file}`, `${output}/sql/${file}`);
+  }
 }
