@@ -1,11 +1,11 @@
 import { access } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { parseEnv } from "node:util";
 import { Pool } from "pg";
 import { createApp } from "../server.js";
 import { createMailbox } from "../mailbox.js";
 import service from "./production.service.ts";
+import { productionSettings } from "./production.settings.ts";
 
 const assetRoot = fileURLToPath(new URL(".", import.meta.url));
 await Promise.all([
@@ -14,7 +14,9 @@ await Promise.all([
 ]);
 
 const input = service.input();
-const settings = parseEnv(input.runtimeSettings.expose());
+const settings = Object.fromEntries(
+  productionSettings.map((name) => [name, input[name]?.expose()]),
+);
 for (const key of ["STAFF_OWNER_PASSWORD", "STAFF_DEVELOPER_PASSWORD", "MAILBOX_PASSWORD", "BREVO_API_KEY"]) {
   if (!settings[key] && !settings[`${key}_B64`]) throw new Error(`Missing production setting: ${key}`);
 }

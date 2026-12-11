@@ -10,7 +10,7 @@ For the hosted preview, sign in with the Prisma CLI and use `npm run deploy:stag
 
 ### Prisma Compute production
 
-The production project is `felicia-bakes-web`, separate from the staging project and from the existing production database project. From `compute/`, run `npm run build:production` and `npm run deploy:production`. Configure `FELICIA_DATABASE_URL` with the existing production connection and `FELICIA_PRODUCTION_ENV` with the existing staff, recovery and mailbox settings in dotenv format. Put both values in Prisma project secrets scoped to production. Omit the old host's `DASHBOARD_ORIGIN` until the domain is attached so staff can sign in at the generated Prisma origin. The production process checks that the orders table is accessible and does not initialize or migrate the database.
+The production project is `felicia-bakes-web`, separate from the staging project and from the existing production database project. From `compute/`, run `npm run build:production` and `npm run deploy:production`. Configure `FELICIA_DATABASE_URL` with the existing production connection. Copy the existing staff, recovery and mailbox variables under their original names, using the Production column of the Prisma project. `compute/production.settings.ts` lists the names the app reads. Keep base64 credential names where already in use. Omit the old host's `DASHBOARD_ORIGIN` until the domain is attached so staff can sign in at the generated Prisma origin. The production process checks that the orders table is accessible and does not initialize or migrate the database.
 
 ### Storefront cutover
 
